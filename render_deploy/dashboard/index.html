@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SafeWatch — Parental Control Command Center</title>
+    <meta name="description" content="SafeWatch parent dashboard — monitor your child's device in real-time for safety and peace of mind.">
+    <link rel="stylesheet" href="style.css?v=6">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Leaflet for live map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="app-container">
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+    <!-- ═══ SIDEBAR ═══════════════════════════════════════════════════════ -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="logo-icon">🛡️</div>
+            <div class="brand-text">
+                <h1>SafeWatch</h1>
+                <span>Parent Console</span>
+            </div>
+            <button class="btn-sidebar-close" id="btn-sidebar-close" aria-label="Close navigation">✕</button>
+        </div>
+
+        <nav>
+            <a href="#" class="nav-item active" data-target="overview" id="nav-overview">
+                <span class="nav-icon">🏠</span> Overview
+            </a>
+            <a href="#" class="nav-item" data-target="battery" id="nav-battery">
+                <span class="nav-icon">🔋</span> Battery &amp; Device
+            </a>
+            <a href="#" class="nav-item" data-target="network" id="nav-network">
+                <span class="nav-icon">📡</span> Network / IP
+            </a>
+            <a href="#" class="nav-item" data-target="location" id="nav-location">
+                <span class="nav-icon">📍</span> Live Location
+            </a>
+            <a href="#" class="nav-item" data-target="apps" id="nav-apps">
+                <span class="nav-icon">📱</span> App Control
+            </a>
+            <a href="#" class="nav-item" data-target="notifications" id="nav-notifications">
+                <span class="nav-icon">🔔</span> Notifications
+            </a>
+            <a href="#" class="nav-item" data-target="websites" id="nav-websites">
+                <span class="nav-icon">🌐</span> Website History
+            </a>
+            <a href="#" class="nav-item" data-target="calls" id="nav-calls">
+                <span class="nav-icon">📞</span> Call Logs
+            </a>
+            <a href="#" class="nav-item" data-target="sms" id="nav-sms">
+                <span class="nav-icon">💬</span> SMS Logs
+            </a>
+            <a href="#" class="nav-item" data-target="storage" id="nav-storage">
+                <span class="nav-icon">💾</span> Storage
+            </a>
+            <a href="#" class="nav-item" data-target="camera" id="nav-camera">
+                <span class="nav-icon">📷</span> Live Camera
+            </a>
+            <a href="#" class="nav-item" data-target="mic" id="nav-mic">
+                <span class="nav-icon">🎤</span> Live Mic
+            </a>
+            <a href="#" class="nav-item" data-target="social" id="nav-social">
+                <span class="nav-icon">🛡️</span> App &amp; Safety Events
+            </a>
+            <a href="#" class="nav-item" data-target="updates" id="nav-updates">
+                <span class="nav-icon">⬆️</span> App Updates
+            </a>
+        </nav>
+
+        <!-- Connection status — auto-connects on load, no inputs needed -->
+        <div class="sidebar-bottom">
+            <div class="device-selector">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
+                    <label for="device-select" style="margin-bottom:0;">Connected Devices</label>
+                    <button id="btn-rename-device" type="button" class="btn-action btn-secondary" style="padding:3px 8px;font-size:0.7rem;border-radius:6px;" title="Rename selected child device">✏️ Rename</button>
+                </div>
+                <select id="device-select" class="sw-select">
+                    <option value="">No devices connected</option>
+                </select>
+            </div>
+            <div class="server-config">
+                <div class="server-host-label" id="server-host-label">
+                    🌐 <span id="server-host-display">Connecting...</span>
+                </div>
+            </div>
+            <div class="connection-status">
+                <span class="status-dot offline" id="status-dot"></span>
+                <span id="status-text">Connecting…</span>
+            </div>
+            <div class="child-status" id="child-status-bar">
+                <span class="child-dot offline" id="child-dot"></span>
+                <span id="child-status-text">Child Offline</span>
+            </div>
+            <button id="btnReconnect" class="btn-reconnect" title="Manually reconnect">↩ Reconnect</button>
+        </div>
+    </aside>
+
+    <!-- ═══ MAIN CONTENT ══════════════════════════════════════════════════ -->
+    <main class="main-content">
+        <!-- Header -->
+        <header class="top-bar">
+            <div class="header-left">
+                <button class="btn-menu-toggle" id="btn-menu-toggle" aria-label="Open navigation">☰</button>
+                <div class="header-title-wrap">
+                    <h2 id="page-title">Overview</h2>
+                    <div class="last-update" id="last-update">—</div>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-deploy-backup" class="btn-action btn-primary" title="Deploy backup app APK to child device">
+                    🚀 Deploy Backup
+                </button>
+                <button id="btn-lock" class="btn-action btn-danger" title="Lock child device">
+                    🔒 Lock Device
+                </button>
+                <button id="btn-uninstall" class="btn-action btn-danger" title="Uninstall app from child device">
+                    🗑️ Uninstall
+                </button>
+                <button id="btnForceRefresh" class="btn-action btn-secondary" title="Force child device to push all data now">
+                    🔄 Force Refresh
+                </button>
+            </div>
+        </header>
+
+        <!-- ── OVERVIEW ─────────────────────────────────────────────── -->
+        <section class="view active" id="view-overview">
+            <div class="summary-grid">
+                <div class="summary-card" id="sc-battery">
+                    <div class="sc-icon">🔋</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-battery">—</div>
+                        <div class="sc-label">Battery</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-location">
+                    <div class="sc-icon">📍</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-location">—</div>
+                        <div class="sc-label">Last Location</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-network">
+                    <div class="sc-icon">📡</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-network">—</div>
+                        <div class="sc-label">Network</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-storage">
+                    <div class="sc-icon">💾</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-storage">—</div>
+                        <div class="sc-label">Storage Used</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-calls">
+                    <div class="sc-icon">📞</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-calls">—</div>
+                        <div class="sc-label">Last Call</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-active-app">
+                    <div class="sc-icon">📱</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-active-app">—</div>
+                        <div class="sc-label">Last Active App</div>
+                    </div>
+                </div>
+                <div class="summary-card" id="sc-notifications">
+                    <div class="sc-icon">🔔</div>
+                    <div class="sc-info">
+                        <div class="sc-value" id="ov-notifications">0</div>
+                        <div class="sc-label">Notifications</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="recent-activity-card">
+                <h3>Live Activity Feed</h3>
+                <ul class="activity-feed" id="activity-feed">
+                    <li class="feed-item system">System ready — waiting for child device...</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ── BATTERY ──────────────────────────────────────────────── -->
+        <section class="view" id="view-battery">
+            <div class="panel-grid">
+                <div class="info-card">
+                    <h3>Battery Status</h3>
+                    <div class="battery-ring-wrap">
+                        <svg class="battery-ring" viewBox="0 0 120 120">
+                            <circle class="ring-bg" cx="60" cy="60" r="50" />
+                            <circle class="ring-fill" id="battery-ring-fill" cx="60" cy="60" r="50"
+                                stroke-dasharray="314" stroke-dashoffset="314" />
+                        </svg>
+                        <div class="battery-ring-text">
+                            <span id="bat-percent">—</span>
+                            <small>%</small>
+                        </div>
+                    </div>
+                    <div class="info-rows" id="battery-details">
+                        <div class="info-row"><span>Status</span><span id="bat-status">—</span></div>
+                        <div class="info-row"><span>Charge Source</span><span id="bat-source">—</span></div>
+                        <div class="info-row"><span>Health</span><span id="bat-health">—</span></div>
+                        <div class="info-row"><span>Temperature</span><span id="bat-temp">—</span></div>
+                        <div class="info-row"><span>Voltage</span><span id="bat-voltage">—</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── NETWORK / IP ─────────────────────────────────────────── -->
+        <section class="view" id="view-network">
+            <div class="panel-grid">
+                <div class="info-card">
+                    <h3>📡 Network Information</h3>
+                    <div class="info-rows">
+                        <div class="info-row"><span>Network Type</span><span id="net-type">—</span></div>
+                        <div class="info-row"><span>WiFi SSID</span><span id="net-ssid">—</span></div>
+                        <div class="info-row"><span>WiFi IP Address</span><span id="net-wifi-ip" class="mono">—</span></div>
+                        <div class="info-row"><span>Carrier</span><span id="net-carrier">—</span></div>
+                        <div class="info-row"><span>All Interfaces</span><span id="net-all-ips" class="mono small">—</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── LIVE LOCATION ────────────────────────────────────────── -->
+        <section class="view" id="view-location">
+            <div class="location-layout">
+                <div id="leaflet-map"></div>
+                <div class="info-card location-info">
+                    <h3>📍 GPS Data</h3>
+                    <div class="info-rows">
+                        <div class="info-row"><span>GPS Status</span><span id="loc-gps-status">—</span></div>
+                        <div class="info-row"><span>Latitude</span><span id="loc-lat" class="mono">—</span></div>
+                        <div class="info-row"><span>Longitude</span><span id="loc-lng" class="mono">—</span></div>
+                        <div class="info-row"><span>Accuracy</span><span id="loc-accuracy">—</span></div>
+                        <div class="info-row"><span>Altitude</span><span id="loc-altitude">—</span></div>
+                        <div class="info-row"><span>Speed</span><span id="loc-speed">—</span></div>
+                        <div class="info-row"><span>Provider</span><span id="loc-provider">—</span></div>
+                        <div class="info-row"><span>Updated</span><span id="loc-updated">—</span></div>
+                    </div>
+                    <div class="btn-group-wrap" style="margin-top:14px;">
+                        <button id="btn-enable-gps" class="btn-action btn-primary" title="Enable high-accuracy GPS tracking on child device">
+                            📍 Enable GPS &amp; Track
+                        </button>
+                        <a id="loc-maps-link" href="#" target="_blank" class="btn-action btn-secondary">
+                            🗺️ Open in Google Maps
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── APP CONTROL ──────────────────────────────────────────── -->
+        <section class="view" id="view-apps">
+            <div class="info-card full-width">
+                <h3>📱 App Usage (Last 24h)</h3>
+                <p class="hint">Toggle the switch to block / unblock an app on the child device (requires optional App-Block Accessibility permission).</p>
+                <div id="app-list" class="app-list">
+                    <div class="empty-state">Waiting for app data...</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── NOTIFICATIONS (UPI-SAFE) ─────────────────────────────── -->
+        <section class="view" id="view-notifications">
+            <div class="info-card full-width">
+                <div class="touch-header">
+                    <div>
+                        <h3>🔔 Incoming Notifications</h3>
+                        <p class="hint" style="margin-bottom:0;margin-top:4px;">Captured via NotificationListenerService (no screen recording or screen reading; UPI, banking &amp; OTP alerts excluded).</p>
+                    </div>
+                    <div class="toolbar-row">
+                        <input type="text" id="notif-filter" class="sw-input" placeholder="Filter by app or text..." />
+                        <button id="btn-clear-notifications" class="btn-action btn-secondary">🗑 Clear</button>
+                    </div>
+                </div>
+                <ul class="touch-feed" id="notifications-feed">
+                    <li class="feed-item system">Waiting for notifications...</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ── WEBSITE HISTORY ──────────────────────────────────────── -->
+        <section class="view" id="view-websites">
+            <div class="info-card full-width">
+                <h3>🌐 Website Visits</h3>
+                <p class="hint">URLs captured from older APK versions (browser URL bar reading is disabled in newer builds for UPI safety).</p>
+                <div class="data-table-container">
+                    <table class="data-table">
+                        <thead><tr><th>URL</th><th>Browser</th><th>Time</th></tr></thead>
+                        <tbody id="websites-tbody"><tr><td colspan="3" class="empty">No visits logged yet</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── CALL LOGS ────────────────────────────────────────────── -->
+        <section class="view" id="view-calls">
+            <div class="info-card full-width">
+                <div class="touch-header">
+                    <h3>📞 Call Logs &amp; Auto-Recording</h3>
+                    <div class="toolbar-row">
+                        <input type="text" id="call-alert-numbers" class="sw-input" placeholder="Alert numbers (comma separated)" />
+                        <button id="btn-set-call-alerts" class="btn-action btn-primary">Set Alerts</button>
+                        <label class="sw-check-pill">
+                            <input type="checkbox" id="chk-auto-rec-download" checked />
+                            Auto-Download Recording
+                        </label>
+                        <span id="auto-rec-status" class="fps-badge">🎙️ Watching</span>
+                    </div>
+                </div>
+                <div class="data-table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Name / Number</th>
+                                <th>Type</th>
+                                <th>Duration</th>
+                                <th>Date &amp; Time</th>
+                            </tr>
+                        </thead>
+                        <tbody id="calls-tbody"><tr><td colspan="4" class="empty">No call logs yet</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── SMS LOGS ─────────────────────────────────────────────── -->
+        <section class="view" id="view-sms">
+            <div class="info-card full-width">
+                <h3>💬 SMS Messages</h3>
+                <div class="data-table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Contact</th>
+                                <th>Type</th>
+                                <th>Message</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sms-tbody"><tr><td colspan="4" class="empty">No SMS yet</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── STORAGE ──────────────────────────────────────────────── -->
+        <section class="view" id="view-storage">
+            <div class="panel-grid">
+                <div class="info-card">
+                    <h3>💾 Internal Storage</h3>
+                    <div id="storage-internal">
+                        <div class="storage-bar-wrap">
+                            <div class="storage-bar"><div class="storage-bar-fill" id="storage-bar-int" style="width:0%"></div></div>
+                            <span id="storage-int-text">—</span>
+                        </div>
+                        <div class="info-rows">
+                            <div class="info-row"><span>Total</span><span id="stor-int-total">—</span></div>
+                            <div class="info-row"><span>Used</span><span id="stor-int-used">—</span></div>
+                            <div class="info-row"><span>Free</span><span id="stor-int-free">—</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="info-card">
+                    <h3>📂 Category Breakdown</h3>
+                    <div id="storage-breakdown">
+                        <div class="empty-state">Waiting for data...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- File Browser -->
+            <div class="info-card full-width" style="margin-top:16px">
+                <div class="touch-header" style="margin-bottom:12px;">
+                    <h3>🗂️ File Browser</h3>
+                    <div class="toolbar-row">
+                        <button class="btn-action btn-secondary" id="btn-browse-root">🏠 /sdcard</button>
+                        <button class="btn-action btn-secondary" id="btn-browse-refresh">🔄 Refresh</button>
+                    </div>
+                </div>
+                <div id="file-breadcrumb" class="file-breadcrumb">/sdcard</div>
+                <div id="file-browser-content" class="file-browser-content">
+                    <div class="empty-state">Click 🏠 /sdcard to start browsing</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── LIVE CAMERA ──────────────────────────────────────────── -->
+        <section class="view" id="view-camera">
+            <div class="info-card full-width">
+                <div class="camera-header">
+                    <h3>📷 Live Camera Feed</h3>
+                    <div class="camera-controls">
+                        <select id="camera-facing" class="sw-select">
+                            <option value="back">Back</option>
+                            <option value="front">Front</option>
+                        </select>
+                        <select id="camera-duration" class="sw-select">
+                            <option value="60000">1 Min</option>
+                            <option value="120000">2 Mins</option>
+                            <option value="300000">5 Mins</option>
+                            <option value="600000">10 Mins</option>
+                        </select>
+                        <button id="btn-record-camera" class="btn-action btn-primary">⏺ Record</button>
+                        <button id="btn-camera-on"  class="btn-action btn-success">▶ Start Stream</button>
+                        <button id="btn-camera-off" class="btn-action btn-danger" style="display:none">⏹ Stop Stream</button>
+                        <button id="btn-camera-force-stop" class="btn-action btn-force-stop" title="Force stop camera immediately on device">🛑 Force Stop</button>
+                        <span id="camera-fps" class="fps-badge">— fps</span>
+                    </div>
+                </div>
+                <div class="camera-feed-wrap">
+                    <img id="camera-feed" src="" alt="Live camera feed" class="camera-feed" />
+                    <div id="camera-placeholder" class="camera-placeholder">
+                        <div>📷</div>
+                        <p>Camera is off. Click "Start Stream" to begin live stream.</p>
+                    </div>
+                </div>
+                <div class="camera-meta">
+                    <span id="cam-frame-count">0 frames received</span>
+                    <span id="cam-last-update">—</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── LIVE MIC ─────────────────────────────────────────────── -->
+        <section class="view" id="view-mic">
+            <div class="info-card full-width">
+                <div class="camera-header">
+                    <h3>🎤 Live Microphone</h3>
+                    <div class="camera-controls">
+                        <select id="mic-duration" class="sw-select">
+                            <option value="60000">1 Min</option>
+                            <option value="120000">2 Mins</option>
+                            <option value="300000">5 Mins</option>
+                            <option value="600000">10 Mins</option>
+                        </select>
+                        <button id="btn-record-mic" class="btn-action btn-primary">⏺ Record</button>
+                        <button id="btn-mic-on"  class="btn-action btn-success">▶ Start Mic</button>
+                        <button id="btn-mic-off" class="btn-action btn-danger" style="display:none">⏹ Stop Mic</button>
+                        <button id="btn-mic-force-stop" class="btn-action btn-force-stop" title="Force stop microphone immediately on device">🛑 Force Stop</button>
+                    </div>
+                </div>
+                <div class="audio-visualizer-wrap">
+                    <canvas id="audio-canvas" width="800" height="200"></canvas>
+                    <div id="mic-placeholder" class="camera-placeholder">
+                        <div>🎤</div>
+                        <p>Mic is off. Click "Start Mic" to begin audio monitoring.<br>
+                        <small style="opacity:0.6">Audio is decoded and played back in-browser.</small></p>
+                    </div>
+                </div>
+                <div class="audio-player-wrap" id="audio-player-wrap" style="display:none">
+                    <audio id="audio-player" controls style="width:100%"></audio>
+                    <p class="hint">Live audio chunks are queued for playback.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── APP & SAFETY EVENTS ──────────────────────────────────── -->
+        <section class="view" id="view-social">
+            <div class="info-card full-width">
+                <div class="touch-header">
+                    <div>
+                        <h3>🛡️ App &amp; Safety Events</h3>
+                        <p class="hint" style="margin-bottom:0;margin-top:4px;">Shows blocked-app attempts, call recording auto-pushes, and legacy social events (screen reading disabled for UPI safety; see Notifications for incoming messages).</p>
+                    </div>
+                    <div>
+                        <button id="btn-clear-social" class="btn-action btn-secondary">🗑 Clear</button>
+                    </div>
+                </div>
+                <ul class="touch-feed" id="social-feed">
+                    <li class="feed-item system">Waiting for events...</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- ── APP UPDATES & ROLLBACK ───────────────────────────────── -->
+        <section class="view" id="view-updates">
+            <div class="panel-grid">
+                <div class="info-card">
+                    <h3>📱 Device App &amp; Rollback Status</h3>
+                    <div class="info-rows">
+                        <div class="info-row"><span>Installed Version</span><span id="upd-app-version" class="mono">—</span></div>
+                        <div class="info-row"><span>Device Owner (Silent OTA)</span><span id="upd-device-owner">—</span></div>
+                        <div class="info-row"><span>Android OS</span><span id="upd-android-ver">—</span></div>
+                        <div class="info-row"><span>On-Device Backups</span><span id="upd-local-backups" class="small">—</span></div>
+                        <div class="info-row"><span>Update Status</span><span id="upd-status-text">—</span></div>
+                    </div>
+                </div>
+
+                <div class="info-card">
+                    <h3>⬆️ Upload &amp; Push Update APK</h3>
+                    <p class="hint" style="margin-bottom:12px">
+                        Uploads are archived on the server so older versions stay available. Silent background installation requires Device Owner provisioning (zero prompt shown to the child).
+                    </p>
+                    <div class="update-form">
+                        <input type="file" id="upd-apk-file" accept=".apk" class="sw-file-input" />
+                        <div class="toolbar-row">
+                            <input type="text" id="upd-version-name" class="sw-input" placeholder="Version (e.g. 4.1)" style="flex:1;min-width:120px;" />
+                            <input type="number" id="upd-version-code" class="sw-input" placeholder="Version Code (e.g. 5)" style="flex:1;min-width:120px;" />
+                        </div>
+                        <input type="text" id="upd-notes" class="sw-input" placeholder="Release notes (optional)" style="width:100%;" />
+                        <div class="toolbar-row" style="margin-top:4px;">
+                            <button id="btn-upload-apk" class="btn-action btn-primary">⬆️ Upload &amp; Archive APK</button>
+                            <button id="btn-refresh-updates" class="btn-action btn-secondary">🔄 Refresh Archive</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-card full-width" style="margin-top:16px;">
+                <h3>🗂️ Archived Versions (Latest &amp; Older Fallbacks)</h3>
+                <p class="hint" style="margin-bottom:12px">
+                    Older APKs remain archived here. Note: Android blocks installing a lower <code>versionCode</code> over a higher one unless rebuilt with a higher <code>versionCode</code> or installed as a companion package.
+                </p>
+                <div id="updates-archive-list" class="archive-list">
+                    <div class="empty-state">No APK updates uploaded yet</div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+</div>
+
+<!-- ── TOAST NOTIFICATION CONTAINER ────────────────────────────── -->
+<div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+<script src="app.js?v=6"></script>
+</body>
+</html>
